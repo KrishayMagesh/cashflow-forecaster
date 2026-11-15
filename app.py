@@ -2,6 +2,7 @@
 import csv
 import io
 import json
+from datetime import date
 from pathlib import Path
 
 import pandas as pd
@@ -10,6 +11,7 @@ from flask import (Flask, abort, flash, g, redirect, render_template, request, s
 
 import cashflow_core as core
 import charts
+import planning
 from auth_db import configure, get_db, login_required, now
 
 SCHEMA = """
@@ -61,7 +63,7 @@ def read_scenario(args):
 
 def create_app(test_config=None):
     app = Flask(__name__)
-    app.config["APP_NAME"] = "Cash Flow Forecaster"
+    app.config["APP_NAME"] = "Cash Ledger"
     app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024
     configure(app, test_config, SCHEMA)
 
@@ -70,6 +72,17 @@ def create_app(test_config=None):
         if value is None:
             return "-"
         return f"-${abs(value):,.0f}" if value < 0 else f"${value:,.0f}"
+
+    @app.template_filter("day")
+    def day(value, with_year=False):
+        """'2026-11-08' -> 'Nov 8' (or 'Nov 8, 2026')."""
+        d = date.fromisoformat(str(value)[:10])
+        return f"{d:%b} {d.day}, {d.year}" if with_year else f"{d:%b} {d.day}"
+
+    @app.template_filter("plain")
+    def plain(value):
+        """8000.0 -> '8000', -12.5 -> '-12.5' (for refilling form fields)."""
+        return "" if value in (None, "") else f"{value:g}"
 
     def owned(fid):
         row = get_db(app).execute("SELECT * FROM forecasts WHERE id = ? AND user_id = ?",
@@ -148,7 +161,8 @@ def create_app(test_config=None):
     def forecast(fid):
         row = owned(fid)
         tx, base, what_if, scenario = run(row, request.args)
-        return render_template("forecast.html", f=row, base=base, what_if=what_if,
+        plan = planning.build_plan(tx, what_if or base, row["start_balance"])
+        return render_template("forecast.html", f=row, base=base, what_if=what_if, plan=plan,
                                scenario=scenario, backtest=core.backtest(tx),
                                spending=core.spending_by_category(tx),
                                query=request.query_string.decode(),

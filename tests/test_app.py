@@ -15,8 +15,9 @@ def test_upload_and_view_forecast(logged_in):
     assert resp.status_code == 302
     page = logged_in.get(resp.headers["Location"])
     assert page.status_code == 200
-    for text in [b"Week by week", b"What the forecast assumes", b"GUSTO PAYROLL",
-                 b"How accurate is it?", b"not financial, tax or accounting advice"]:
+    for text in [b"Your plan", b"Build a cash cushion", b"Week by week",
+                 b"What the forecast assumes", b"GUSTO PAYROLL", b"How accurate is it?",
+                 b"not personalized financial, investment, tax"]:
         assert text in page.data
     for chart in ["balance", "spending"]:
         img = logged_in.get(f"/forecasts/1/{chart}.png")
@@ -35,6 +36,7 @@ def test_scenario_via_query_string(logged_in):
     page = logged_in.get("/forecasts/1?revenue_change_pct=-20&one_time_expense=8000"
                          "&one_time_week=3")
     assert b"Showing the what-if scenario" in page.data and b"Clear scenario" in page.data
+    assert b"Your plan for this scenario" in page.data and b"Prepare for a tight week" in page.data
     assert logged_in.get("/forecasts/1/balance.png?revenue_change_pct=-20").status_code == 200
     base = logged_in.get("/forecasts/1/forecast.csv").data.decode().splitlines()[-1]
     what_if = logged_in.get("/forecasts/1/forecast.csv?one_time_expense=8000").data.decode()
@@ -46,7 +48,7 @@ def test_scenario_via_query_string(logged_in):
 
 def test_low_balance_alert(logged_in):
     upload(logged_in, balance="500", threshold="10000")
-    assert b"projected to fall below your alert level" in logged_in.get("/forecasts/1").data
+    assert b"projected to fall below your threshold" in logged_in.get("/forecasts/1").data
 
 
 def test_balance_required_without_balance_column(logged_in):

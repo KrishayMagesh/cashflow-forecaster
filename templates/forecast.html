@@ -2,138 +2,173 @@
 {% block title %}{{ f.name }}{% endblock %}
 {% block content %}
 {% set shown = what_if or base %}
-<p><a href="{{ url_for('dashboard') }}">&larr; Dashboard</a></p>
+{% set alert = shown.first_below_threshold or shown.lowest_balance < 0 %}
+<a class="back" href="{{ url_for('dashboard') }}">Back to all forecasts</a>
 
-<section class="card">
-  <h1>{{ f.name }}</h1>
-  <p class="muted">{{ f.n_transactions|fmt }} transactions from {{ f.first_date }} to {{ f.as_of }}.
-     Forecast covers {{ base.weeks[0].week_start }} to {{ base.weeks[-1].week_start }} (13 weeks).</p>
-
+<section class="verdict{% if alert %} alert{% endif %}">
+  <p class="source quiet">{{ f.name }}{% if what_if %}, what-if scenario{% endif %}</p>
   {% if shown.first_below_threshold %}
-  <p class="flash error">Cash is projected to fall below your alert level of
-     {{ f.threshold|money }} in the week of {{ shown.first_below_threshold }}{% if what_if %}
-     in this scenario{% endif %}.</p>
+  <h1>Cash is projected to fall below your threshold of {{ f.threshold|money }} in the week
+      of {{ shown.first_below_threshold|day }}.</h1>
   {% elif shown.lowest_balance < 0 %}
-  <p class="flash error">Cash is projected to go negative.</p>
+  <h1>Cash is projected to go negative in the week of {{ shown.lowest_week_start|day }}.</h1>
   {% elif f.threshold %}
-  <p class="flash ok">Cash is projected to stay above your alert level of {{ f.threshold|money }}{% if what_if %} in this scenario{% endif %}.</p>
+  <h1>Cash is projected to stay above your threshold of {{ f.threshold|money }} for the next
+      13 weeks.</h1>
+  {% else %}
+  <h1>Your tightest week is {{ shown.lowest_week_start|day }}, at
+      {{ shown.lowest_balance|money }}.</h1>
   {% endif %}
-
-  <div class="metrics">
-    <div><span>Cash today</span><strong>{{ f.start_balance|money }}</strong></div>
-    <div><span>Lowest point (week of {{ shown.lowest_week_start }})</span>
-      <strong>{{ shown.lowest_balance|money }}</strong></div>
-    <div><span>In 13 weeks</span><strong>{{ shown.ending_balance|money }}</strong></div>
-    <div><span>Net change</span><strong>{{ shown.total_net|money }}</strong></div>
-  </div>
-  {% if what_if %}<p class="note">Showing the what-if scenario. Without it: lowest
-    {{ base.lowest_balance|money }}, in 13 weeks {{ base.ending_balance|money }}.</p>{% endif %}
+  <ul class="figures">
+    <li><span>Cash today</span><strong>{{ f.start_balance|money }}</strong></li>
+    <li><span>Tightest week, {{ shown.lowest_week_start|day }}</span>
+      <strong{% if alert %} class="neg"{% endif %}>{{ shown.lowest_balance|money }}</strong></li>
+    <li><span>In 13 weeks</span><strong>{{ shown.ending_balance|money }}</strong></li>
+    <li><span>Change over 13 weeks</span>
+      <strong class="{{ 'neg' if shown.total_net < 0 else 'pos' }}">{{ shown.total_net|money }}</strong></li>
+  </ul>
+  {% if what_if %}
+  <p class="small" style="margin-top:.9rem">Showing the what-if scenario. Without it: tightest
+     week {{ base.lowest_balance|money }}, in 13 weeks {{ base.ending_balance|money }}.
+     <a href="{{ url_for('forecast', fid=f.id) }}">Clear scenario</a></p>
+  {% endif %}
 </section>
 
-<section class="card">
+<section class="section">
+  <h2>Your plan{% if what_if %} for this scenario{% endif %}</h2>
+  <p class="quiet">Suggestions worked out from your own numbers, most urgent first.</p>
+  <ol class="plan">
+    {% for item in plan %}
+    <li class="plan-item {{ item.status }}">
+      <p class="plan-status">{{ {"act": "Act now", "watch": "Keep an eye on", "good": "On track"}[item.status] }}</p>
+      <h3>{{ item.title }}</h3>
+      <p>{{ item.finding }}</p>
+      <p class="plan-next">{{ item.suggestion }}</p>
+    </li>
+    {% endfor %}
+  </ol>
+</section>
+
+<section class="section">
   <img class="chart" src="{{ url_for('balance_png', fid=f.id) }}{% if query %}?{{ query }}{% endif %}"
-       alt="Cash balance chart">
-  <p class="note">The shaded band is a rough range based on how much your week-to-week cash
-     has varied. Real results can fall outside it.</p>
+       alt="Line chart of the cash balance over the past 13 weeks and the forecast for the next 13">
+  <p class="quiet small" style="margin-top:.6rem">The shaded band is a rough range based on how much
+     your week-to-week cash has varied. Real results can fall outside it.</p>
 </section>
 
-<section class="card">
-  <h2>What if...?</h2>
-  <form method="get" action="{{ url_for('forecast', fid=f.id) }}">
-    <div class="form-row">
-      <label>Revenue changes by (%)
-        <input name="revenue_change_pct" inputmode="decimal" placeholder="e.g. -20"
-               value="{{ scenario.revenue_change_pct if scenario.revenue_change_pct is not none else '' }}"></label>
+<section class="section split">
+  <div>
+    <h2>Week by week{% if what_if %} (scenario){% endif %}</h2>
+    <div class="scroll"><table class="register">
+      <thead><tr><th>Week of</th><th class="num">Money in</th><th class="num">Money out</th>
+        <th class="num opt">Net</th><th class="num">Balance</th><th class="num opt">Rough range</th></tr></thead>
+      <tbody>
+      {% for w in shown.weeks %}
+        <tr class="{% if w.week_start == shown.lowest_week_start %}tightest{% endif %}{% if f.threshold and w.ending_balance < f.threshold %} below{% endif %}">
+          <td>{{ w.week_start|day }}</td>
+          <td class="num in">{{ w.inflows|money }}</td>
+          <td class="num out">{{ w.outflows|money }}</td>
+          <td class="num opt">{{ w.net|money }}</td>
+          <td class="num bal">{{ w.ending_balance|money }}</td>
+          <td class="num quiet opt">{{ w.low|money }} to {{ w.high|money }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    <p class="key"><span><i class="k-mark"></i>Tightest week</span>
+      {% if f.threshold %}<span><i class="k-below"></i>Below your {{ f.threshold|money }} threshold</span>{% endif %}</p>
+    <div class="actions">
+      <a class="button plain" href="{{ url_for('download', fid=f.id) }}{% if query %}?{{ query }}{% endif %}">Download forecast (CSV)</a>
+    </div>
+  </div>
+
+  <form class="sheet whatif" method="get" action="{{ url_for('forecast', fid=f.id) }}">
+    <h2>What if...?</h2>
+    <label>Sales change by (%)
+      <input name="revenue_change_pct" inputmode="decimal" placeholder="-20"
+             value="{{ scenario.get('revenue_change_pct')|plain }}"></label>
+    <div class="pair">
       <label>One-time expense ($)
-        <input name="one_time_expense" inputmode="decimal" placeholder="e.g. 8000"
-               value="{{ scenario.one_time_expense or '' }}"></label>
-      <label>...in week
+        <input name="one_time_expense" inputmode="decimal" placeholder="8000"
+               value="{{ (scenario.get('one_time_expense') or none)|plain }}"></label>
+      <label>In week
         <select name="one_time_week">{% for w in range(1, horizon + 1) %}
           <option value="{{ w }}" {% if scenario.one_time_week == w %}selected{% endif %}>{{ w }}</option>{% endfor %}
         </select></label>
+    </div>
+    <div class="pair">
       <label>New monthly cost ($)
-        <input name="new_monthly_cost" inputmode="decimal" placeholder="e.g. 4000 for a hire"
-               value="{{ scenario.new_monthly_cost or '' }}"></label>
-      <label>...starting week
+        <input name="new_monthly_cost" inputmode="decimal" placeholder="4000"
+               value="{{ (scenario.get('new_monthly_cost') or none)|plain }}"></label>
+      <label>From week
         <select name="new_monthly_start_week">{% for w in range(1, horizon + 1) %}
           <option value="{{ w }}" {% if scenario.new_monthly_start_week == w %}selected{% endif %}>{{ w }}</option>{% endfor %}
         </select></label>
-      <div><button>Run scenario</button></div>
+    </div>
+    <div class="actions">
+      <button>Run scenario</button>
+      {% if what_if %}<a href="{{ url_for('forecast', fid=f.id) }}">Clear</a>{% endif %}
     </div>
   </form>
-  {% if what_if %}<p class="note"><a href="{{ url_for('forecast', fid=f.id) }}">Clear scenario</a></p>{% endif %}
 </section>
 
-<section class="card">
-  <h2>Week by week{% if what_if %} (scenario){% endif %}</h2>
-  <div class="scroll"><table>
-    <thead><tr><th>Week of</th><th>Money in</th><th>Money out</th><th>Net</th>
-      <th>Ending balance</th><th>Rough range</th></tr></thead>
-    <tbody>
-    {% for w in shown.weeks %}
-      <tr{% if f.threshold and w.ending_balance < f.threshold %} class="warn"{% endif %}>
-        <td>{{ w.week_start }}</td><td>{{ w.inflows|money }}</td><td>{{ w.outflows|money }}</td>
-        <td>{{ w.net|money }}</td><td><strong>{{ w.ending_balance|money }}</strong></td>
-        <td>{{ w.low|money }} to {{ w.high|money }}</td>
-      </tr>
-    {% endfor %}
-    </tbody>
-  </table></div>
-  <div style="margin-top:1rem">
-    <a class="button" href="{{ url_for('download', fid=f.id) }}{% if query %}?{{ query }}{% endif %}">Download forecast (CSV)</a>
-    <form method="post" action="{{ url_for('delete', fid=f.id) }}" class="inline">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <button class="danger">Delete</button>
-    </form>
-  </div>
-</section>
-
-<section class="card">
+<section class="section">
   <h2>What the forecast assumes</h2>
-  <p class="muted">Recurring payments found in your history, placed on their expected dates.
+  <p>These recurring payments were found in your history and placed on their expected dates.
      Everything else uses your typical week: about {{ base.baseline_weekly_inflow|money }} in and
-     {{ base.baseline_weekly_outflow|money }} out{% if base.seasonal_used %}, with money in and
+     {{ base.baseline_weekly_outflow|money }} out{% if base.seasonal_used %}, with sales and
      supply costs adjusted for last year's seasonal pattern{% endif %}.</p>
+  {% if base.recurring or base.yearly_items %}
   <div class="scroll"><table>
-    <thead><tr><th>Payee</th><th>Category</th><th>How often</th><th>Typical amount</th>
+    <thead><tr><th>Payee</th><th>Category</th><th>How often</th><th class="num">Typical amount</th>
       <th>Last seen</th></tr></thead>
     <tbody>
     {% for r in base.recurring %}
       <tr><td>{{ r.payee }}</td><td>{{ r.category }}</td><td>{{ r.cadence }}</td>
-        <td>{{ r.amount|money }}</td><td>{{ r.last_date }}</td></tr>
+        <td class="num">{{ r.amount|money }}</td><td>{{ r.last_date|day(true) }}</td></tr>
     {% endfor %}
     {% for r in base.yearly_items %}
       <tr><td>{{ r.payee }}</td><td>Taxes</td><td>Same date as last year</td>
-        <td>{{ r.amount|money }}</td><td>{{ r.last_year }}</td></tr>
+        <td class="num">{{ r.amount|money }}</td><td>{{ r.last_year|day(true) }}</td></tr>
     {% endfor %}
     </tbody>
   </table></div>
-  {% if not base.recurring and not base.yearly_items %}
-  <p class="muted">No recurring payments were found yet. More history usually helps.</p>
+  {% else %}
+  <p class="quiet">No recurring payments were found yet. More history usually helps.</p>
   {% endif %}
 </section>
 
-<section class="card">
+<section class="section">
   <h2>How accurate is it?</h2>
   {% if backtest %}
-  <p>We forecast your last 13 weeks ({{ backtest.period_start }} to {{ backtest.period_end }})
-     using only the data before them, then compared with what actually happened.</p>
-  <div class="metrics">
-    <div><span>Average weekly error</span><strong>{{ backtest.weekly_mae|money }}</strong></div>
-    <div><span>Simple "average week" guess</span><strong>{{ backtest.naive_weekly_mae|money }}</strong></div>
-    <div><span>Improvement</span><strong>{{ backtest.improvement_pct }}%</strong></div>
-    <div><span>13-week total was off by</span><strong>{{ backtest.total_error|money }}</strong></div>
-  </div>
-  <p class="note">A positive total error means the forecast was too optimistic.</p>
+  <p>We forecast your last 13 weeks ({{ backtest.period_start|day(true) }} to
+     {{ backtest.period_end|day(true) }}) using only the data before them, then compared with
+     what actually happened.</p>
+  <ul class="figures">
+    <li><span>Average weekly miss</span><strong>{{ backtest.weekly_mae|money }}</strong></li>
+    <li><span>A simple "average week" guess</span><strong>{{ backtest.naive_weekly_mae|money }}</strong></li>
+    <li><span>Improvement</span><strong>{{ backtest.improvement_pct }}%</strong></li>
+    <li><span>13-week total was off by</span><strong>{{ backtest.total_error|money }}</strong></li>
+  </ul>
+  <p class="quiet small" style="margin-top:.6rem">A positive total means the forecast was too optimistic.</p>
   {% else %}
-  <p class="muted">Upload at least 39 weeks of history to see an accuracy check.</p>
+  <p class="quiet">Upload at least 39 weeks of history to see an accuracy check.</p>
   {% endif %}
 </section>
 
-<section class="card">
-  <img class="chart" src="{{ url_for('spending_png', fid=f.id) }}" alt="Spending by category">
+<section class="section">
+  <img class="chart" src="{{ url_for('spending_png', fid=f.id) }}"
+       alt="Bar chart of spending by category over the last 90 days">
 </section>
 
-<p class="note">These are estimates for planning, based only on your past transactions. They are
-   not financial, tax or accounting advice.</p>
+<section class="section">
+  <form method="post" action="{{ url_for('delete', fid=f.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="danger">Delete this forecast</button>
+  </form>
+</section>
+
+<p class="footnote">Forecasts and suggestions are estimates for planning, based only on your past
+   transactions. They are general guidance, not personalized financial, investment, tax, legal or
+   accounting advice. Talk to an accountant or financial advisor before major decisions.</p>
 {% endblock %}

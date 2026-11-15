@@ -4,18 +4,24 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}{{ config.APP_NAME }}{% endblock %}</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='logo.svg') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
-<header>
-  <a class="brand" href="{{ url_for('index') }}">{{ config.APP_NAME }}</a>
-  {% if g.user %}
-  <form method="post" action="{{ url_for('logout') }}" class="inline">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <span>Signed in as <strong>{{ g.user.username }}</strong></span>
-    <button class="link">Log out</button>
-  </form>
-  {% endif %}
+<header class="band">
+  <div class="band-inner">
+    <a class="wordmark" href="{{ url_for('index') }}">
+      <img src="{{ url_for('static', filename='logo.svg') }}" alt="" width="30" height="30">
+      <span>{{ config.APP_NAME }}</span>
+    </a>
+    {% if g.user %}
+    <form method="post" action="{{ url_for('logout') }}" class="account">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <span>Signed in as <strong>{{ g.user.username }}</strong></span>
+      <button>Log out</button>
+    </form>
+    {% endif %}
+  </div>
 </header>
 <main>
   {% with messages = get_flashed_messages(with_categories=true) %}

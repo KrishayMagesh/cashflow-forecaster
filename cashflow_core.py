@@ -268,14 +268,14 @@ def forecast(tx, start_balance, scenario=None, as_of=None):
             else:
                 outflow[k] += amount
             scheduled.append({"date": d.date().isoformat(), "payee": item["payee"],
-                              "amount": round(float(amount), 2)})
+                              "category": item["category"], "amount": round(float(amount), 2)})
 
     for _, row in yearly.iterrows():
         d = row["date"] + year
         k = min((d - as_of).days - 1, 7 * HORIZON_WEEKS - 1) // 7
         outflow[k] += row["amount"]
         scheduled.append({"date": d.date().isoformat(), "payee": row["description"],
-                          "amount": round(float(row["amount"]), 2),
+                          "category": "Taxes", "amount": round(float(row["amount"]), 2),
                           "note": "same date as last year"})
     yearly_items = [{"payee": r["description"], "amount": round(float(r["amount"]), 2),
                      "last_year": r["date"].date().isoformat()} for _, r in yearly.iterrows()]
