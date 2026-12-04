@@ -42,7 +42,7 @@ def balance_chart(history, base, scenario=None):
     if scenario is not None:
         sw = pd.DataFrame(scenario["weeks"])
         ax.plot(x, [scenario["start_balance"]] + list(sw["ending_balance"]), color="#C7641B",
-                linewidth=2.5, linestyle="--", label="What-if scenario")
+                linewidth=2.5, linestyle="--", label="Prediction scenario")
     if base["threshold"]:
         ax.axhline(base["threshold"], color=RED, linewidth=1.4, linestyle=":",
                    label=f"Threshold (${base['threshold']:,.0f})")

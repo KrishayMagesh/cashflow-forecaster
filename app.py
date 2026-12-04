@@ -11,6 +11,7 @@ from flask import (Flask, abort, flash, g, redirect, render_template, request, s
 
 import cashflow_core as core
 import charts
+import chartdata
 import planning
 from auth_db import configure, get_db, login_required, now
 
@@ -162,7 +163,9 @@ def create_app(test_config=None):
         row = owned(fid)
         tx, base, what_if, scenario = run(row, request.args)
         plan = planning.build_plan(tx, what_if or base, row["start_balance"])
+        chart = chartdata.build(tx, row["start_balance"], base, what_if)
         return render_template("forecast.html", f=row, base=base, what_if=what_if, plan=plan,
+                               chart=chart,
                                scenario=scenario, backtest=core.backtest(tx),
                                spending=core.spending_by_category(tx),
                                query=request.query_string.decode(),

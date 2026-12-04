@@ -6,7 +6,7 @@
 <a class="back" href="{{ url_for('dashboard') }}">Back to all forecasts</a>
 
 <section class="verdict{% if alert %} alert{% endif %}">
-  <p class="source quiet">{{ f.name }}{% if what_if %}, what-if scenario{% endif %}</p>
+  <p class="source quiet">{{ f.name }}{% if what_if %}, prediction scenario{% endif %}</p>
   {% if shown.first_below_threshold %}
   <h1>Cash is projected to fall below your threshold of {{ f.threshold|money }} in the week
       of {{ shown.first_below_threshold|day }}.</h1>
@@ -28,19 +28,19 @@
       <strong class="{{ 'neg' if shown.total_net < 0 else 'pos' }}">{{ shown.total_net|money }}</strong></li>
   </ul>
   {% if what_if %}
-  <p class="small" style="margin-top:.9rem">Showing the what-if scenario. Without it: tightest
+  <p class="small" style="margin-top:.9rem">Showing the prediction scenario. Without it: tightest
      week {{ base.lowest_balance|money }}, in 13 weeks {{ base.ending_balance|money }}.
-     <a href="{{ url_for('forecast', fid=f.id) }}">Clear scenario</a></p>
+      <a href="{{ url_for('forecast', fid=f.id) }}">Reset scenario</a></p>
   {% endif %}
 </section>
 
 <section class="section">
-  <h2>Your plan{% if what_if %} for this scenario{% endif %}</h2>
+  <h2>Company or Organization Plan{% if what_if %} for this scenario{% endif %}</h2>
   <p class="quiet">Suggestions worked out from your own numbers, most urgent first.</p>
   <ol class="plan">
     {% for item in plan %}
     <li class="plan-item {{ item.status }}">
-      <p class="plan-status">{{ {"act": "Act now", "watch": "Keep an eye on", "good": "On track"}[item.status] }}</p>
+      <p class="plan-status">{{ {"act": "Act now", "watch": "Keep track", "good": "On track"}[item.status] }}</p>
       <h3>{{ item.title }}</h3>
       <p>{{ item.finding }}</p>
       <p class="plan-next">{{ item.suggestion }}</p>
@@ -50,10 +50,16 @@
 </section>
 
 <section class="section">
-  <img class="chart" src="{{ url_for('balance_png', fid=f.id) }}{% if query %}?{{ query }}{% endif %}"
-       alt="Line chart of the cash balance over the past 13 weeks and the forecast for the next 13">
-  <p class="quiet small" style="margin-top:.6rem">The shaded band is a rough range based on how much
-     your week-to-week cash has varied. Real results can fall outside it.</p>
+  <h2>Cash balance: past 13 weeks and next 13 weeks</h2>
+  <div class="balance-chart" id="balance-chart" tabindex="0" role="group"
+       aria-label="Cash balance chart. Use the left and right arrow keys to read each week."></div>
+  <noscript><img class="chart" src="{{ url_for('balance_png', fid=f.id) }}{% if query %}?{{ query }}{% endif %}"
+       alt="Line chart of the cash balance over the past 13 weeks and the forecast for the next 13"></noscript>
+  <p class="quiet small" style="margin-top:.6rem">Move your pointer over the chart, or tap it, to
+     see the cash at any point. The shaded band is a rough range based on how much your
+     week-to-week cash has varied. Real results can fall outside it.</p>
+  <script type="application/json" id="balance-chart-data">{{ chart|tojson }}</script>
+  <script src="{{ url_for('static', filename='chart.js') }}" defer></script>
 </section>
 
 <section class="section split">
@@ -83,7 +89,7 @@
   </div>
 
   <form class="sheet whatif" method="get" action="{{ url_for('forecast', fid=f.id) }}">
-    <h2>What if...?</h2>
+    <h2>Prediction</h2>
     <label>Sales change by (%)
       <input name="revenue_change_pct" inputmode="decimal" placeholder="-20"
              value="{{ scenario.get('revenue_change_pct')|plain }}"></label>
@@ -107,7 +113,7 @@
     </div>
     <div class="actions">
       <button>Run scenario</button>
-      {% if what_if %}<a href="{{ url_for('forecast', fid=f.id) }}">Clear</a>{% endif %}
+      {% if what_if %}<a class="button plain" href="{{ url_for('forecast', fid=f.id) }}">Reset</a>{% endif %}
     </div>
   </form>
 </section>

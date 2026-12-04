@@ -49,7 +49,7 @@ def cushion_item(start_balance, avg_out, result):
                                 for x in result["weeks"][result["weeks"].index(w):])), None)
         if reached:
             how = (f"Your forecast gets there by the week of {_day(reached['week_start'])} if you "
-                   "keep the extra cash in the bank instead of spending it.")
+                   "keep the extra cash in the reserve instead of spending it.")
         else:
             how = f"Setting aside {_money(step)} a week would get you there in about 6 months."
         return {"status": "act", "title": "Build a cash cushion",
@@ -83,7 +83,8 @@ def tight_week_item(result):
         detail = (f", {_money(room)} above your threshold" if threshold else "")
         return {"status": "good", "title": "No cash crunch in sight",
                 "finding": f"Your tightest week is {_day(week)}, at {_money(lowest)}{detail}.",
-                "suggestion": "No action needed. Check again after big changes or every month.",
+                "suggestion": "No action needed. Check again after business changes or "
+                              "every month.",
                 "numbers": {"lowest_balance": lowest}}
     target = max(threshold, 0)
     shortfall = target - lowest
@@ -121,7 +122,7 @@ def tax_item(tx, result):
         return {"status": "watch", "title": "No tax payments found",
                 "finding": "Your history has no tax payments, so none are in this forecast.",
                 "suggestion": "If your business pays estimated or sales taxes, add them as a "
-                              "what-if expense so they don't come as a surprise. A tax "
+                              "Prediction expense so they don't come as a surprise. A tax "
                               "professional can tell you what you owe and when.",
                 "numbers": {}}
     nxt = taxes[0]

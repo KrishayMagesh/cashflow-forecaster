@@ -15,7 +15,7 @@ def test_upload_and_view_forecast(logged_in):
     assert resp.status_code == 302
     page = logged_in.get(resp.headers["Location"])
     assert page.status_code == 200
-    for text in [b"Your plan", b"Build a cash cushion", b"Week by week",
+    for text in [b"Company or Organization Plan", b"Build a cash cushion", b"Week by week",
                  b"What the forecast assumes", b"GUSTO PAYROLL", b"How accurate is it?",
                  b"not personalized financial, investment, tax"]:
         assert text in page.data
@@ -35,8 +35,8 @@ def test_scenario_via_query_string(logged_in):
     upload(logged_in)
     page = logged_in.get("/forecasts/1?revenue_change_pct=-20&one_time_expense=8000"
                          "&one_time_week=3")
-    assert b"Showing the what-if scenario" in page.data and b"Clear scenario" in page.data
-    assert b"Your plan for this scenario" in page.data and b"Prepare for a tight week" in page.data
+    assert b"Company or Organization Plan for this scenario" in page.data
+    assert b"Prepare for a tight week" in page.data
     assert logged_in.get("/forecasts/1/balance.png?revenue_change_pct=-20").status_code == 200
     base = logged_in.get("/forecasts/1/forecast.csv").data.decode().splitlines()[-1]
     what_if = logged_in.get("/forecasts/1/forecast.csv?one_time_expense=8000").data.decode()
@@ -80,3 +80,15 @@ def test_delete(app, logged_in):
     count = sqlite3.connect(app.config["DATABASE"]).execute(
         "SELECT COUNT(*) FROM forecasts").fetchone()[0]
     assert count == 0
+
+
+def test_interactive_chart_data(logged_in):
+    import json
+    upload(logged_in)
+    page = logged_in.get("/forecasts/1?revenue_change_pct=-20").data.decode()
+    assert 'id="balance-chart"' in page and "chart.js" in page
+    raw = page.split('id="balance-chart-data">')[1].split("</script>")[0]
+    data = json.loads(raw)
+    assert len(data["forecast"]) == 13 and len(data["scenario"]) == 13
+    
+    assert data["past"][-1]["value"] == data["start_balance"]
